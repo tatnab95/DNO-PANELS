@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://cpso1aiocftns"]
+
+[ext_resource type="PackedScene" uid="uid://boem14x82qo77" path="res://assets/models/geroy.glb" id="1_glb"]
+[ext_resource type="Script" uid="uid://bfr5dk482j5n4" path="res://scripts/arms_view.gd" id="2_arms"]
+[ext_resource type="Script" uid="uid://ciiaspa0ptquo" path="res://scripts/player.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/body_view.gd" id="4_body"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.15429688
+height = 1.8
+
+[node name="Player" type="CharacterBody3D" unique_id=483668585]
+collision_layer = 2
+floor_max_angle = 0.872665
+floor_snap_length = 0.3
+script = ExtResource("3_player")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=291778066]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Body" parent="." instance=ExtResource("1_glb")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0.36)
+script = ExtResource("4_body")
+
+[node name="Head" type="Node3D" parent="." unique_id=674367666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head" unique_id=574743091]
+current = true
+far = 250.0
+
+[node name="Arms" parent="Head/Camera3D" unique_id=867473360 instance=ExtResource("1_glb")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -1.545, -0.02)
+script = ExtResource("2_arms")
