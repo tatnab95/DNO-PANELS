@@ -35,6 +35,7 @@ var _hide_target := 0.0
 func _ready() -> void:
 	_base_position = position
 	_mesh.mesh = ARMS_MESH
+	_mesh.layers = 2  # слой рук: рендерится только ViewmodelCamera поверх всего мира
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for animation_name in [IDLE, WALK]:
 		var animation := _animations.get_animation(animation_name)

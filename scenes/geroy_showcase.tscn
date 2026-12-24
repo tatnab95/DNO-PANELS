@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ducyimd7wvdoj"]
 
-[ext_resource type="Script" path="res://scripts/geroy_showcase.gd" id="1_4m53g"]
-[ext_resource type="PackedScene" path="res://assets/models/geroy.glb" id="2_w07bl"]
+[ext_resource type="Script" uid="uid://3y7ldubkypci" path="res://scripts/geroy_showcase.gd" id="1_4m53g"]
+[ext_resource type="PackedScene" uid="uid://boem14x82qo77" path="res://assets/models/geroy.glb" id="2_w07bl"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_413n6"]
 albedo_color = Color(0.1, 0.11, 0.13, 1)
@@ -36,7 +36,7 @@ corner_radius_bottom_left = 8
 [node name="GeroyShowcase" type="Node3D" unique_id=1977610668]
 script = ExtResource("1_4m53g")
 
-[node name="Geroy" type="Node3D" parent="." unique_id=1061059294 instance=ExtResource("2_w07bl")]
+[node name="Geroy" parent="." unique_id=1061059294 instance=ExtResource("2_w07bl")]
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=1860193460]
 material_override = SubResource("StandardMaterial3D_413n6")
@@ -82,19 +82,19 @@ theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="UI/Panel/VBox" unique_id=877179737]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.95, 0.9, 0.82, 1)
+theme_override_font_sizes/font_size = 22
 text = "ГЕРОЙ · ДНО СТРИТС"
 
 [node name="Status" type="Label" parent="UI/Panel/VBox" unique_id=555271967]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
 theme_override_colors/font_color = Color(0.88, 0.58, 0.4, 1)
+theme_override_font_sizes/font_size = 17
 text = "Анимация: Idle  ·  играет"
 
 [node name="Hint" type="Label" parent="UI/Panel/VBox" unique_id=332405187]
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.68, 0.72, 0.78, 1)
+theme_override_font_sizes/font_size = 15
 text = "1 / I — Idle   ·   2 / W — Walk
 Пробел — пауза   ·   R — в начало"

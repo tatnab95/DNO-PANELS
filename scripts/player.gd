@@ -1,19 +1,30 @@
 ﻿extends CharacterBody3D
-## Игрок от первого лица: ходьба/бег, прыжок, обзор мышью, покачивание камеры.
-## Видны руки перед камерой и собственное тело (торс, ноги) при взгляде вниз.
-## X — плавно убрать руки «в карманы» / вернуть; при взгляде вверх руки сами плавно опускаются.
-## Ввод с клавиатуры и мыши сочетается с внешним управлением (виртуальный джойстик,
-## тач-кнопки, зона обзора) через set_move_input(), set_run_pressed(),
-## request_jump(), rotate_view() и set_arms_in_pockets().
+## Игрок от первого лица: ходьба/бег, прыжок, приседание (Ctrl), обзор мышью,
+## покачивание камеры и ресурсы (стамина, еда, вода).
+## Руки рендерятся в отдельном SubViewport поверх всего мира (ViewmodelLayer).
+## X — убрать руки «в карманы» / вернуть; при взгляде вверх руки плавно опускаются.
+## Ввод сочетается с внешним управлением (Android): set_move_input(), set_run_pressed(),
+## request_jump(), rotate_view(), set_crouch_pressed(), set_arms_in_pockets(),
+## set_input_enabled().
+
+signal stats_changed(food: float, water: float, stamina: float)
 
 @export_group("Движение")
 @export var walk_speed: float = 4.0
 @export var run_speed: float = 6.5
+@export var crouch_speed: float = 2.0
 @export var jump_velocity: float = 4.8
 @export var ground_acceleration: float = 30.0
 @export var air_acceleration: float = 10.0
 ## Максимальная высота бордюра/ступеньки, на которую игрок заходит без прыжка.
 @export var max_step_height: float = 0.35
+
+@export_group("Приседание")
+@export var standing_height: float = 1.8
+@export var crouching_height: float = 1.2
+@export var stand_eye_height: float = 1.65
+@export var crouch_eye_height: float = 1.05
+@export var crouch_transition_speed: float = 8.0
 
 @export_group("Камера")
 @export var mouse_sensitivity: float = 0.0025
@@ -30,38 +41,68 @@
 ## На этом угле руки уже полностью опущены.
 @export_range(1.0, 89.0, 1.0) var arms_hide_end_deg: float = 55.0
 
+@export_group("Ресурсы")
+@export_range(0.0, 1.0, 0.01) var food: float = 0.85
+@export_range(0.0, 1.0, 0.01) var water: float = 0.8
+@export_range(0.0, 1.0, 0.01) var stamina: float = 1.0
+## Базовый расход еды и воды в секунду (при 1.0 — шкала за ~10 минут).
+@export var food_use_per_second: float = 0.0016
+@export var water_use_per_second: float = 0.002
+## Расход стамины на бег и восстановление в спокойном темпе, ед/с.
+@export var stamina_use_per_second: float = 0.11
+@export var stamina_regen_per_second: float = 0.08
+## Пауза перед восстановлением стамины после бега, с.
+@export var stamina_regen_delay: float = 1.0
+## Задержка восстановления стамины, если она кончилась, с.
+@export var stamina_recover_delay: float = 2.5
+## Ниже этого порога стамины бежать нельзя, пока она не восстановится.
+@export_range(0.0, 0.5, 0.01) var stamina_min_to_run: float = 0.1
+## При голоде/жажде ниже этого уровня максимум стамины снижается вдвое.
+@export_range(0.0, 1.0, 0.01) var weak_threshold: float = 0.15
+
 const MOVE_EPSILON := 0.5
 const HEAD_BOB_SIDE_RATIO := 0.6
 const STEP_PROBE_EXTRA := 0.35
 const STEP_PROBE_STEP := 0.05
+const LAYER_WORLD := 1
 
+@onready var _collision: CollisionShape3D = $Collision
+@onready var _capsule: CapsuleShape3D = _collision.shape
 @onready var _body: BodyView = $Body
 @onready var _head: Node3D = $Head
 @onready var _camera: Camera3D = $Head/Camera3D
-@onready var _arms: ArmsView = $Head/Camera3D/Arms
+@onready var _viewmodel_camera: Camera3D = $ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera
+@onready var _arms: ArmsView = $ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera/Arms
 
 var _external_move := Vector2.ZERO
 var _external_run := false
+var _external_crouch := false
+var _input_enabled := true
 var _jump_requested := false
 var _arms_in_pockets := false
 var _pitch := 0.0
 var _bob_phase := 0.0
 var _bob_weight := 0.0
+var _crouch_blend := 0.0
+var _is_crouching := false
+var _exhausted := false
+var _stamina_regen_timer := 0.0
+var _was_running := false
+var _max_stamina := 1.0
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_update_arms_pose()
+	stats_changed.emit(food, water, stamina)
+
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _input_enabled:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_view(event.relative.x * mouse_sensitivity, event.relative.y * mouse_sensitivity)
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X:
 		toggle_arms_in_pockets()
 
@@ -70,8 +111,11 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	var wish_velocity := _get_wish_velocity(_read_move_input())
+	var move_input := _read_move_input() if _input_enabled else Vector2.ZERO
 	var was_on_floor := is_on_floor()
+	_update_crouch(delta)
+
+	var wish_velocity := _get_wish_velocity(move_input, was_on_floor)
 	var acceleration := ground_acceleration if was_on_floor else air_acceleration
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
 		Vector2(wish_velocity.x, wish_velocity.z), acceleration * delta
@@ -79,22 +123,24 @@ func _physics_process(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.y
 
-	var wants_jump := _jump_requested or Input.is_action_just_pressed("jump")
+	var wants_jump := _input_enabled and (_jump_requested or Input.is_action_just_pressed("jump"))
 	_jump_requested = false
-	if wants_jump and was_on_floor:
+	if wants_jump and was_on_floor and not _is_crouching:
 		velocity.y = jump_velocity
 
 	move_and_slide()
 
-	if was_on_floor and is_on_wall() and velocity.y <= 0.0:
+	if was_on_floor and is_on_wall() and velocity.y <= 0.0 and not _is_crouching:
 		_try_step_up(wish_velocity * delta)
 
+	_update_stats(delta)
 	_update_view_animation()
 	_body.set_air_state(is_on_floor(), velocity.y)
 
 
 func _process(delta: float) -> void:
 	_update_head_bob(delta)
+	_viewmodel_camera.global_transform = _camera.global_transform
 
 
 func _read_move_input() -> Vector2:
@@ -104,17 +150,108 @@ func _read_move_input() -> Vector2:
 	return _external_move
 
 
-func _get_wish_velocity(input: Vector2) -> Vector3:
+func _get_wish_velocity(input: Vector2, grounded: bool) -> Vector3:
 	var direction := transform.basis * Vector3(input.x, 0.0, input.y)
 	direction.y = 0.0
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
-	var speed := run_speed if _is_running() else walk_speed
+	var speed := _get_current_speed()
+	_was_running = grounded and _is_running() and speed >= run_speed and direction.length_squared() > 0.01
 	return direction * speed
+
+
+func _get_current_speed() -> float:
+	if _is_crouching:
+		return crouch_speed
+	if _is_running() and _can_run():
+		return run_speed
+	return walk_speed
+
+
+func _can_run() -> bool:
+	return stamina > 0.0 and not _exhausted
 
 
 func _is_running() -> bool:
 	return _external_run or Input.is_action_pressed("run")
+
+
+func _is_crouch_held() -> bool:
+	return _external_crouch or Input.is_action_pressed("crouch")
+
+
+# --- Приседание ---
+
+func _update_crouch(delta: float) -> void:
+	var wants_crouch := _is_crouch_held() and _input_enabled
+	if wants_crouch and not _is_crouching:
+		_is_crouching = true
+	elif not wants_crouch and _is_crouching and _can_stand_up():
+		_is_crouching = false
+
+	var target := 1.0 if _is_crouching else 0.0
+	if not is_equal_approx(_crouch_blend, target):
+		_crouch_blend = move_toward(_crouch_blend, target, delta * crouch_transition_speed)
+
+	var height := lerpf(standing_height, crouching_height, _crouch_blend)
+	var eye_height := lerpf(stand_eye_height, crouch_eye_height, _crouch_blend)
+	_capsule.height = height
+	_collision.position.y = height * 0.5
+	_head.position.y = eye_height
+
+
+func _can_stand_up() -> bool:
+	if not is_inside_tree():
+		return true
+	var extra_height := standing_height - _capsule.height
+	if extra_height <= 0.001:
+		return true
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(
+		global_position + Vector3.UP * (_capsule.height + 0.05),
+		global_position + Vector3.UP * (standing_height + 0.01),
+		LAYER_WORLD,
+		[get_rid()]
+	)
+	return space.intersect_ray(query).is_empty()
+
+
+# --- Стамина, еда, вода ---
+
+func _update_stats(delta: float) -> void:
+	_max_stamina = _get_max_stamina()
+	var before_food := food
+	var before_water := water
+	var before_stamina := stamina
+
+	var activity := 1.0 if _was_running else 0.6
+	food = clampf(food - food_use_per_second * activity * delta, 0.0, 1.0)
+	water = clampf(water - water_use_per_second * activity * delta, 0.0, 1.0)
+	_max_stamina = _get_max_stamina()
+	stamina = minf(stamina, _max_stamina)
+
+	if _was_running:
+		stamina = clampf(stamina - stamina_use_per_second * delta, 0.0, _max_stamina)
+		_stamina_regen_timer = stamina_regen_delay
+		if stamina <= 0.0 and not _exhausted:
+			_exhausted = true
+			_stamina_regen_timer = stamina_recover_delay
+	elif _stamina_regen_timer > 0.0:
+		_stamina_regen_timer = maxf(_stamina_regen_timer - delta, 0.0)
+	else:
+		stamina = clampf(stamina + stamina_regen_per_second * delta, 0.0, _max_stamina)
+
+	if _exhausted and stamina >= maxf(stamina_min_to_run, 0.15):
+		_exhausted = false
+
+	if not is_equal_approx(before_food, food) or not is_equal_approx(before_water, water) or not is_equal_approx(before_stamina, stamina):
+		stats_changed.emit(food, water, stamina)
+
+
+func _get_max_stamina() -> float:
+	if food < weak_threshold or water < weak_threshold:
+		return 0.5
+	return 1.0
 
 
 func _try_step_up(motion: Vector3) -> void:
@@ -198,7 +335,19 @@ func _update_arms_pose() -> void:
 	_arms.set_hidden_target(clampf(inverse_lerp(arms_hide_start_deg, hide_end, look_up_deg), 0.0, 1.0))
 
 
-# --- Внешнее управление (Android: джойстик, тач-кнопки, зона обзора) ---
+# --- Внешнее управление (Android: джойстик, тач-кнопки, зона обзора; меню) ---
+
+## Включить/выключить управление игроком (меню паузы, главное меню, потеря фокуса окна).
+func set_input_enabled(enabled: bool) -> void:
+	_input_enabled = enabled
+	if not enabled:
+		_external_move = Vector2.ZERO
+		_jump_requested = false
+
+
+func is_input_enabled() -> bool:
+	return _input_enabled
+
 
 ## Вектор движения: x — влево/вправо, y — вперёд/назад (вперёд — отрицательный y).
 func set_move_input(direction: Vector2) -> void:
@@ -208,6 +357,11 @@ func set_move_input(direction: Vector2) -> void:
 ## Кнопка бега: удерживать нажатой.
 func set_run_pressed(pressed: bool) -> void:
 	_external_run = pressed
+
+
+## Кнопка приседания: удерживать нажатой.
+func set_crouch_pressed(pressed: bool) -> void:
+	_external_crouch = pressed
 
 
 ## Запрос прыжка: срабатывает, если игрок стоит на земле в этом физическом кадре.
@@ -222,3 +376,11 @@ func rotate_view(yaw_delta: float, pitch_delta: float) -> void:
 	_pitch = clampf(_pitch - pitch_delta, -pitch_limit, pitch_limit)
 	_head.rotation.x = _pitch
 	_update_arms_pose()
+
+
+## Изменить ресурсы (например, после еды/питья): добавка от -1 до 1.
+func add_resources(food_delta: float = 0.0, water_delta: float = 0.0, stamina_delta: float = 0.0) -> void:
+	food = clampf(food + food_delta, 0.0, 1.0)
+	water = clampf(water + water_delta, 0.0, 1.0)
+	stamina = clampf(stamina + stamina_delta, 0.0, _get_max_stamina())
+	stats_changed.emit(food, water, stamina)
