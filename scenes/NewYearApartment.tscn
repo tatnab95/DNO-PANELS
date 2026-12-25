@@ -1,0 +1,427 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/newyear/novogodnyaya-scena.glb" id="nyroom"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="nyplayer"]
+[ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="nyhud"]
+[ext_resource type="PackedScene" path="res://scenes/PauseMenu.tscn" id="nypause"]
+[ext_resource type="Script" path="res://scripts/consumable.gd" id="cons"]
+[ext_resource type="Script" path="res://scripts/breakable_bottle.gd" id="brk"]
+[ext_resource type="PackedScene" path="res://assets/models/products/babkin-karavai.glb" id="prod01"]
+[ext_resource type="PackedScene" path="res://assets/models/products/batareika.glb" id="prod02"]
+[ext_resource type="PackedScene" path="res://assets/models/products/berezovaya-dusha.glb" id="prod03"]
+[ext_resource type="PackedScene" path="res://assets/models/products/bodry-ofis.glb" id="prod04"]
+[ext_resource type="PackedScene" path="res://assets/models/products/chistogan.glb" id="prod05"]
+[ext_resource type="PackedScene" path="res://assets/models/products/doktor-khryun.glb" id="prod06"]
+[ext_resource type="PackedScene" path="res://assets/models/products/gromovskoe.glb" id="prod07"]
+[ext_resource type="PackedScene" path="res://assets/models/products/khlebzavod-6.glb" id="prod08"]
+[ext_resource type="PackedScene" path="res://assets/models/products/madam-arabika.glb" id="prod09"]
+[ext_resource type="PackedScene" path="res://assets/models/products/myasnoy-baron.glb" id="prod10"]
+[ext_resource type="PackedScene" path="res://assets/models/products/ponyatiya.glb" id="prod11"]
+[ext_resource type="PackedScene" path="res://assets/models/products/razgon.glb" id="prod12"]
+[ext_resource type="PackedScene" path="res://assets/models/products/rodnichok.glb" id="prod13"]
+[ext_resource type="PackedScene" path="res://assets/models/products/sakura-vasyan-cup.glb" id="prod14"]
+[ext_resource type="PackedScene" path="res://assets/models/products/student-noodles.glb" id="prod15"]
+[ext_resource type="PackedScene" path="res://assets/models/products/tri-karasya.glb" id="prod16"]
+
+[sub_resource type="Environment" id="Env_ny"]
+background_mode = 1
+background_color = Color(0.02, 0.025, 0.055, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.56, 0.5, 1)
+ambient_light_energy = 0.55
+
+[sub_resource type="StandardMaterial3D" id="FrontWallMat"]
+albedo_color = Color(0.93, 0.78, 0.52, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="FrontWallMesh"]
+material = SubResource("FrontWallMat")
+size = Vector3(5.8, 2.8, 0.08)
+
+[sub_resource type="BoxMesh" id="BaseboardMesh"]
+material = SubResource("FrontWallMat")
+size = Vector3(5.8, 0.12, 0.03)
+
+[sub_resource type="BoxShape3D" id="ColFloor"]
+size = Vector3(5.8, 0.2, 4.6)
+
+[sub_resource type="BoxShape3D" id="ColCeil"]
+size = Vector3(5.8, 0.2, 4.6)
+
+[sub_resource type="BoxShape3D" id="ColBack"]
+size = Vector3(5.8, 2.8, 0.1)
+
+[sub_resource type="BoxShape3D" id="ColLeft"]
+size = Vector3(0.1, 2.8, 4.6)
+
+[sub_resource type="BoxShape3D" id="ColRight"]
+size = Vector3(0.1, 2.8, 4.6)
+
+[sub_resource type="BoxShape3D" id="ColFront"]
+size = Vector3(5.8, 2.8, 0.1)
+
+[sub_resource type="CylinderShape3D" id="ColTableShape"]
+height = 0.762
+radius = 0.79
+
+[sub_resource type="BoxShape3D" id="ColTumbaShape"]
+size = Vector3(0.52, 0.58, 1.1)
+
+[sub_resource type="BoxShape3D" id="ColStool1Shape"]
+size = Vector3(0.42, 0.515, 0.42)
+
+[sub_resource type="BoxShape3D" id="ColStool2Shape"]
+size = Vector3(0.42, 0.515, 0.42)
+
+[sub_resource type="BoxShape3D" id="ColStool3Shape"]
+size = Vector3(0.42, 0.515, 0.42)
+
+[sub_resource type="BoxShape3D" id="ColStool4Shape"]
+size = Vector3(0.42, 0.515, 0.42)
+
+[sub_resource type="CylinderShape3D" id="ColTreeShape"]
+height = 2.35
+radius = 0.55
+
+[sub_resource type="BoxShape3D" id="FoodShape_babkin_karavai"]
+size = Vector3(0.222, 0.076, 0.222)
+
+[sub_resource type="BoxShape3D" id="FoodShape_khlebzavod_6"]
+size = Vector3(0.235, 0.112, 0.105)
+
+[sub_resource type="BoxShape3D" id="FoodShape_doktor_khryun"]
+size = Vector3(0.26, 0.09000001, 0.09)
+
+[sub_resource type="BoxShape3D" id="FoodShape_sakura_vasyan_cup"]
+size = Vector3(0.125, 0.118, 0.123100966)
+
+[sub_resource type="BoxShape3D" id="FoodShape_myasnoy_baron"]
+size = Vector3(0.3, 0.06800001, 0.068)
+
+[sub_resource type="BoxShape3D" id="FoodShape_student_noodles"]
+size = Vector3(0.142, 0.107999995, 0.045)
+
+[sub_resource type="BoxShape3D" id="FoodShape_rodnichok"]
+size = Vector3(0.063, 0.205, 0.06204289)
+
+[sub_resource type="BoxShape3D" id="FoodShape_batareika"]
+size = Vector3(0.062, 0.172, 0.062)
+
+[sub_resource type="BoxShape3D" id="FoodShape_razgon"]
+size = Vector3(0.066, 0.1706, 0.066)
+
+[sub_resource type="BoxShape3D" id="FoodShape_gromovskoe"]
+size = Vector3(0.072, 0.238, 0.072)
+
+[sub_resource type="BoxShape3D" id="FoodShape_tri_karasya"]
+size = Vector3(0.072, 0.238, 0.072)
+
+[sub_resource type="BoxShape3D" id="FoodShape_chistogan"]
+size = Vector3(0.063, 0.205, 0.06204289)
+
+[sub_resource type="BoxShape3D" id="FoodShape_berezovaya_dusha"]
+size = Vector3(0.074, 0.268, 0.074)
+
+[sub_resource type="BoxShape3D" id="FoodShape_ponyatiya"]
+size = Vector3(0.074, 0.268, 0.074)
+
+[sub_resource type="BoxShape3D" id="FoodShape_bodry_ofis"]
+size = Vector3(0.115, 0.176, 0.075)
+
+[sub_resource type="BoxShape3D" id="FoodShape_madam_arabika"]
+size = Vector3(0.078, 0.128, 0.076815)
+
+[node name="NewYearApartment" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_ny")
+
+[node name="ChandelierLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 1.9, -0.45)
+light_color = Color(1, 0.8, 0.58, 1)
+light_energy = 2.2
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="WindowGlow" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.25, 1.55, -1.8)
+light_color = Color(0.55, 0.72, 1, 1)
+light_energy = 1.1
+omni_range = 5.0
+
+[node name="TvGlow" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 0.86, -0.55)
+light_color = Color(0.5, 0.7, 1, 1)
+light_energy = 0.8
+omni_range = 3.0
+
+[node name="FrontFill" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 2.2, 1.6)
+light_color = Color(1, 0.9, 0.8, 1)
+light_energy = 0.6
+omni_range = 6.0
+
+[node name="Room" parent="." instance=ExtResource("nyroom")]
+
+[node name="FrontWall" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 2.24)
+mesh = SubResource("FrontWallMesh")
+
+[node name="FrontBaseboard" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 2.19)
+mesh = SubResource("BaseboardMesh")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="Tree" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 1.175, -1.45)
+shape = SubResource("ColTreeShape")
+
+[node name="Floor" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -0.1)
+shape = SubResource("ColFloor")
+
+[node name="Ceiling" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, -0.1)
+shape = SubResource("ColCeil")
+
+[node name="WallBack" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -2.45)
+shape = SubResource("ColBack")
+
+[node name="WallLeft" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.95, 1.4, -0.1)
+shape = SubResource("ColLeft")
+
+[node name="WallRight" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.95, 1.4, -0.1)
+shape = SubResource("ColRight")
+
+[node name="WallFrontInvisible" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 2.25)
+shape = SubResource("ColFront")
+
+[node name="Table" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.381, -0.45)
+shape = SubResource("ColTableShape")
+
+[node name="Tumba" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.29, -0.55)
+shape = SubResource("ColTumbaShape")
+
+[node name="Stool1" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.2575, 0.1)
+shape = SubResource("ColStool1Shape")
+
+[node name="Stool2" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.2575, 0.55)
+shape = SubResource("ColStool2Shape")
+
+[node name="Stool3" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.2575, -0.8)
+shape = SubResource("ColStool3Shape")
+
+[node name="Stool4" type="CollisionShape3D" parent="Collision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0.2575, -1.55)
+shape = SubResource("ColStool4Shape")
+
+[node name="Player" parent="." instance=ExtResource("nyplayer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.05, 1.35)
+
+[node name="HUD" parent="." instance=ExtResource("nyhud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("nypause")]
+
+[node name="Food" type="Node3D" parent="."]
+
+[node name="babkin-karavai" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.9393727, 0, 0.3428978, 0, 1, 0, -0.3428978, 0, 0.9393727, -0.95703197, 0.80200005, -0.21499999)
+script = ExtResource("cons")
+item_id = "babkin-karavai"
+mass = 0.15
+
+[node name="Model" parent="Food/babkin-karavai" instance=ExtResource("prod01")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.038, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/babkin-karavai"]
+shape = SubResource("FoodShape_babkin_karavai")
+
+[node name="khlebzavod-6" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.99875027, 0, 0.04997917, 0, 1, 0, -0.04997917, 0, 0.99875027, -0.14296807, 0.82000005, -0.21499999)
+script = ExtResource("cons")
+item_id = "khlebzavod-6"
+mass = 0.65
+
+[node name="Model" parent="Food/khlebzavod-6" instance=ExtResource("prod08")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.056, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/khlebzavod-6"]
+shape = SubResource("FoodShape_khlebzavod_6")
+
+[node name="doktor-khryun" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.90044713, 0, 0.43496552, 0, 1, 0, -0.43496552, 0, 0.90044713, -0.315, 0.809, -0.85703194)
+script = ExtResource("cons")
+item_id = "doktor-khryun"
+mass = 0.2
+
+[node name="Model" parent="Food/doktor-khryun" instance=ExtResource("prod06")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04500001, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/doktor-khryun"]
+shape = SubResource("FoodShape_doktor_khryun")
+
+[node name="sakura-vasyan-cup" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.9800666, 0, 0.19866933, 0, 1, 0, -0.19866933, 0, 0.9800666, -0.785, 0.823, -0.85703194)
+script = ExtResource("cons")
+item_id = "sakura-vasyan-cup"
+mass = 0.12
+
+[node name="Model" parent="Food/sakura-vasyan-cup" instance=ExtResource("prod14")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.059, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/sakura-vasyan-cup"]
+shape = SubResource("FoodShape_sakura_vasyan_cup")
+
+[node name="myasnoy-baron" type="RigidBody3D" parent="Food"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.79800004, -0.45)
+script = ExtResource("cons")
+item_id = "myasnoy-baron"
+mass = 0.25
+
+[node name="Model" parent="Food/myasnoy-baron" instance=ExtResource("prod10")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03400001, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/myasnoy-baron"]
+shape = SubResource("FoodShape_myasnoy_baron")
+
+[node name="student-noodles" type="RigidBody3D" parent="Food"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.818, 1.1920929e-08)
+script = ExtResource("cons")
+item_id = "student-noodles"
+mass = 0.09
+
+[node name="Model" parent="Food/student-noodles" instance=ExtResource("prod15")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.053999998, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/student-noodles"]
+shape = SubResource("FoodShape_student_noodles")
+
+[node name="rodnichok" type="RigidBody3D" parent="Food"]
+transform = Transform3D(-0.30901703, 0, 0.9510565, 0, 1, 0, -0.9510565, 0, -0.30901703, 0.096718416, 0.8665, -0.23986843)
+script = ExtResource("cons")
+item_id = "rodnichok"
+mass = 0.55
+
+[node name="Model" parent="Food/rodnichok" instance=ExtResource("prod13")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1025, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/rodnichok"]
+shape = SubResource("FoodShape_rodnichok")
+
+[node name="batareika" type="RigidBody3D" parent="Food"]
+transform = Transform3D(-0.80901706, 0, 0.5877852, 0, 1, 0, -0.5877852, 0, -0.80901706, -0.15030605, 0.85, 0.10013157)
+script = ExtResource("cons")
+item_id = "batareika"
+mass = 0.45
+
+[node name="Model" parent="Food/batareika" instance=ExtResource("prod02")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.086, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/batareika"]
+shape = SubResource("FoodShape_batareika")
+
+[node name="razgon" type="RigidBody3D" parent="Food"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.55, 0.8493, 0.23000002)
+script = ExtResource("cons")
+item_id = "razgon"
+mass = 0.5
+
+[node name="Model" parent="Food/razgon" instance=ExtResource("prod12")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0853, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/razgon"]
+shape = SubResource("FoodShape_razgon")
+
+[node name="gromovskoe" type="RigidBody3D" parent="Food"]
+transform = Transform3D(-0.80901694, 0, -0.58778536, 0, 1, 0, 0.58778536, 0, -0.80901694, -0.949694, 0.883, 0.10013157)
+script = ExtResource("cons")
+item_id = "gromovskoe"
+mass = 0.55
+
+[node name="Model" parent="Food/gromovskoe" instance=ExtResource("prod07")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.119, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/gromovskoe"]
+shape = SubResource("FoodShape_gromovskoe")
+
+[node name="tri-karasya" type="RigidBody3D" parent="Food"]
+transform = Transform3D(-0.3090171, 0, -0.9510565, 0, 1, 0, 0.9510565, 0, -0.3090171, -1.1967185, 0.883, -0.23986843)
+script = ExtResource("cons")
+item_id = "tri-karasya"
+mass = 0.55
+
+[node name="Model" parent="Food/tri-karasya" instance=ExtResource("prod16")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.119, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/tri-karasya"]
+shape = SubResource("FoodShape_tri_karasya")
+
+[node name="chistogan" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.30901712, 0, -0.9510565, 0, 1, 0, 0.9510565, 0, 0.30901712, -1.1967185, 0.8665, -0.6601316)
+script = ExtResource("brk")
+item_id = "chistogan"
+mass = 0.55
+
+[node name="Model" parent="Food/chistogan" instance=ExtResource("prod05")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1025, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/chistogan"]
+shape = SubResource("FoodShape_chistogan")
+
+[node name="berezovaya-dusha" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.80901694, 0, -0.5877853, 0, 1, 0, 0.5877853, 0, 0.80901694, -0.949694, 0.898, -1.0001315)
+script = ExtResource("brk")
+item_id = "berezovaya-dusha"
+mass = 0.55
+
+[node name="Model" parent="Food/berezovaya-dusha" instance=ExtResource("prod03")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.134, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/berezovaya-dusha"]
+shape = SubResource("FoodShape_berezovaya_dusha")
+
+[node name="ponyatiya" type="RigidBody3D" parent="Food"]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -0.55, 0.898, -1.13)
+script = ExtResource("brk")
+item_id = "ponyatiya"
+mass = 0.55
+
+[node name="Model" parent="Food/ponyatiya" instance=ExtResource("prod11")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.134, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/ponyatiya"]
+shape = SubResource("FoodShape_ponyatiya")
+
+[node name="bodry-ofis" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.809017, 0, 0.58778524, 0, 1, 0, -0.58778524, 0, 0.809017, -0.15030605, 0.852, -1.0001315)
+script = ExtResource("cons")
+item_id = "bodry-ofis"
+mass = 0.4
+
+[node name="Model" parent="Food/bodry-ofis" instance=ExtResource("prod04")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.088, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/bodry-ofis"]
+shape = SubResource("FoodShape_bodry_ofis")
+
+[node name="madam-arabika" type="RigidBody3D" parent="Food"]
+transform = Transform3D(0.3090168, 0, 0.9510566, 0, 1, 0, -0.9510566, 0, 0.3090168, 0.096718416, 0.828, -0.6601316)
+script = ExtResource("cons")
+item_id = "madam-arabika"
+mass = 0.3
+
+[node name="Model" parent="Food/madam-arabika" instance=ExtResource("prod09")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.064, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Food/madam-arabika"]
+shape = SubResource("FoodShape_madam_arabika")

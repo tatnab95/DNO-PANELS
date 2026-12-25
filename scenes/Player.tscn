@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://bfr5dk482j5n4" path="res://scripts/arms_view.gd" id="2_arms"]
 [ext_resource type="Script" uid="uid://ciiaspa0ptquo" path="res://scripts/player.gd" id="3_player"]
 [ext_resource type="Script" path="res://scripts/body_view.gd" id="4_body"]
+[ext_resource type="Script" path="res://scripts/physics_grab.gd" id="5_grab"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.15429688
@@ -58,3 +59,6 @@ far = 50.0
 [node name="Arms" parent="ViewmodelLayer/ViewmodelContainer/ViewmodelViewport/ViewmodelCamera" instance=ExtResource("1_glb")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -1.545, -0.02)
 script = ExtResource("2_arms")
+
+[node name="PhysicsGrab" type="Node" parent="."]
+script = ExtResource("5_grab")
