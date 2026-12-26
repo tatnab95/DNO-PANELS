@@ -2,18 +2,23 @@ class_name PhysicsGrab
 extends Node
 ## Физическое взаимодействие с предметами от первого лица (RigidBody3D).
 ##
-## Захват: E или ЛКМ — взять предмет под прицелом (в радиусе grab_range) или отпустить.
-## Вращение: удерживая ПКМ и двигая мышью — свободный поворот вокруг осей камеры;
-##           колесо мыши — крен вокруг оси взгляда; стрелки и Z/C — то же с клавиатуры.
+## Захват: E или ЛКМ — взять предмет под прицелом (в радиусе grab_range).
+## Отпускание: E / ЛКМ — мягко отпустить: предмет остаётся на месте и просто падает
+##             вниз под собственным весом (без броска и без полёта к прицелу);
+##             ПКМ (короткий клик без движения мыши) — бросить;
+##             ПКМ + движение мыши — свободное вращение предмета вокруг осей камеры.
+## Вращение: колесо мыши — крен вокруг оси взгляда; стрелки и Z/C — то же с клавиатуры.
 ## Вес: у каждого предмета своя масса (кг). До lift_capacity_kg предметы поднимаются свободно,
 ##      более тяжёлые — с трудом: чем больше перегруз, тем ниже и медленнее подъём (радиатор
 ##      и аккумулятор почти не отрываются от земли). Тяжёлые предметы также медленнее следуют
-##      за камерой и вращаются, провисают в руках, а при отпускании скорость броска = импульс /
-##      масса, поэтому лёгкие улетают далеко, а тяжёлые падают у ног. Пока предмет в руках,
-##      он не сталкивается с игроком — не толкает и не мешает прыгать.
+##      за камерой и вращаются, провисают в руках, а при броске скорость = импульс / масса,
+##      поэтому лёгкие улетают далеко, а тяжёлые падают у ног. Пока предмет в руках, он не
+##      сталкивается с игроком — не толкает и не мешает прыгать.
+## Если удерживаемый предмет отстал дальше drop_radius от камеры (игрок быстро ушёл) —
+##      он срывается и падает, чтобы его нельзя было тащить через всю карту.
 ##
 ## Внешнее управление (Android / скрипты):
-##   grab(), grab_body(body), release(), toggle_grab(),
+##   grab(), grab_body(body), release(), release_soft(), throw_held(), toggle_grab(),
 ##   rotate_held_view(pitch, yaw, roll), rotate_held_axis(axis, angle),
 ##   is_holding(), get_held(), has_target(), get_target().
 
@@ -63,6 +68,31 @@ signal consumed(object: RigidBody3D)
 @export var throw_up_bias: float = 0.12
 ## Предельная скорость броска, м/с.
 @export var max_throw_speed: float = 10.0
+## Радиус удержания, м: если предмет отстал от камеры дальше этого расстояния,
+##    он срывается и падает (нельзя утащить предмет через всю карту).
+@export var drop_radius: float = 3.4
+## Смещение мыши (px) при зажатой ПКМ, после которого это вращение, а не бросок.
+## Должно быть с запасом на дрожание руки при клике, иначе бросок срабатывает не с первого раза.
+@export var throw_click_max_travel: float = 24.0
+## Максимальная длительность нажатия ПКМ для клика-броска, с.
+## Если ПКМ держали дольше (вращали/вертели и отпустили), бросок не происходит.
+@export var throw_click_max_time: float = 0.6
+## Мёртвая зона вращения предмета при зажатой ПКМ, px: мелкое дрожание при клике не крутит предмет.
+@export var rotate_drag_deadzone_px: float = 3.0
+## При мягкой укладке (ЛКМ / E) предмет опускается на поверхность под ним,
+##    если она не дальше этого расстояния, м. Иначе просто отпускается вниз.
+@export var soft_place_max_drop: float = 4.0
+## Дальность прицеливания при мягкой укладке, м: предмет ставится на поверхность,
+##    на которую смотрит игрок (если это верхняя поверхность).
+@export var soft_place_max_distance: float = 3.8
+## Зазор между предметом и поверхностью после мягкой укладки, м.
+@export var soft_place_gap: float = 0.01
+## Скорость плавного опускания предмета при мягкой укладке, м/с.
+## Небольшая — чтобы предмет именно аккуратно опускался, а не «кидался».
+@export var soft_place_speed: float = 1.3
+## Минимальная и максимальная длительность плавной укладки, с.
+@export var soft_place_min_time: float = 0.25
+@export var soft_place_max_time: float = 1.4
 
 @export_group("Вращение")
 ## Скорость доворота предмета до целевой ориентации (1/с) и макс. угловая скорость, рад/с.
@@ -93,6 +123,18 @@ var _grab_origin_y := 0.0
 var _held_target_quat := Quaternion.IDENTITY
 var _reticle: Panel
 var _reticle_layer: CanvasLayer
+var _rmb_down := false
+var _rmb_travel := 0.0
+var _rmb_press_msec := 0
+# Плавная укладка (ЛКМ / E): предмет за короткое время опускается на поверхность.
+var _placing := false
+var _place_from := Vector3.ZERO
+var _place_to := Vector3.ZERO
+var _place_quat_from := Quaternion.IDENTITY
+var _place_quat_to := Quaternion.IDENTITY
+var _place_elapsed := 0.0
+var _place_duration := 0.0
+var _carry_time := 0.0
 
 # Сохранённые параметры предмета на время удержания.
 var _saved_gravity := 1.0
@@ -186,44 +228,84 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).echo:
 		return
+	if _placing:
+		# Пока предмет аккуратно опускается на поверхность, ввод захвата не обрабатываем.
+		return
 	if event.is_action_pressed("grab"):
 		toggle_grab()
 		get_viewport().set_input_as_handled()
 		return
 	if _held == null:
+		_rmb_down = false
+		_rmb_travel = 0.0
 		return
 	if event.is_action_pressed("consume"):
 		consume_held()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			rotate_held_view(0.0, 0.0, deg_to_rad(rotate_wheel_step_deg))
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed:
+				_rmb_down = true
+				_rmb_travel = 0.0
+				_rmb_press_msec = Time.get_ticks_msec()
+			else:
+				var held_sec := float(Time.get_ticks_msec() - _rmb_press_msec) / 1000.0
+				var should_throw := _rmb_down and _rmb_travel <= throw_click_max_travel and held_sec <= throw_click_max_time
+				_rmb_down = false
+				_rmb_travel = 0.0
+				if should_throw:
+					release()
 			get_viewport().set_input_as_handled()
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			rotate_held_view(0.0, 0.0, -deg_to_rad(rotate_wheel_step_deg))
-			get_viewport().set_input_as_handled()
+			return
+		if mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				rotate_held_view(0.0, 0.0, deg_to_rad(rotate_wheel_step_deg))
+				get_viewport().set_input_as_handled()
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				rotate_held_view(0.0, 0.0, -deg_to_rad(rotate_wheel_step_deg))
+				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.is_action_pressed(ROTATE_MODIFIER):
 		var mm := event as InputEventMouseMotion
-		rotate_held_view(
-			mm.relative.y * rotate_mouse_sensitivity,
-			mm.relative.x * rotate_mouse_sensitivity,
-			0.0
-		)
+		if _rmb_down:
+			_rmb_travel += mm.relative.length()
+			# Пока движение в пределах мёртвой зоны, это ещё клик, а не вращение.
+			if _rmb_travel > rotate_drag_deadzone_px:
+				rotate_held_view(
+					mm.relative.y * rotate_mouse_sensitivity,
+					mm.relative.x * rotate_mouse_sensitivity,
+					0.0
+				)
+		else:
+			rotate_held_view(
+				mm.relative.y * rotate_mouse_sensitivity,
+				mm.relative.x * rotate_mouse_sensitivity,
+				0.0
+			)
 		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
 	if _held != null and (not is_instance_valid(_held) or _held.is_queued_for_deletion()):
 		_held = null
+		_placing = false
+		_rmb_down = false
+		_rmb_travel = 0.0
 	if _held == null:
 		_update_target()
+	elif _placing:
+		_set_target(null)
+		_update_placing(delta)
 	else:
 		_set_target(null)
-		if _input_enabled():
-			_apply_keyboard_rotation(delta)
-		_drive_held(delta)
+		if _camera != null and _camera.global_position.distance_to(_held.global_position) > drop_radius:
+			# Игрок ушёл слишком далеко: предмет срывается и падает на месте.
+			release_soft(false)
+		else:
+			if _input_enabled():
+				_apply_keyboard_rotation(delta)
+			_drive_held(delta)
 	_update_reticle()
 
 
@@ -231,7 +313,7 @@ func _physics_process(delta: float) -> void:
 
 ## Взять предмет под прицелом.
 func grab() -> bool:
-	if _held != null or not _input_enabled():
+	if _held != null or _placing or not _input_enabled():
 		return false
 	var body := _raycast_rigid_body()
 	if body == null:
@@ -243,35 +325,275 @@ func grab() -> bool:
 func grab_body(body: RigidBody3D) -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
-	if _held == body:
+	if _held == body and not _placing:
 		return true
+	if _placing and _held != null:
+		_finish_release_soft(_held)
 	if _held != null:
-		release()
+		release_soft(false)
 	return _attach(body)
 
 
-## Отпустить предмет (бросок: лёгкие улетают далеко, тяжёлые падают у ног).
+## Отпустить предмет с броском (ПКМ-клик или внешнее управление):
+## лёгкие улетают далеко, тяжёлые падают у ног.
 func release() -> bool:
 	if _held == null:
 		return false
 	var obj := _held
 	_held = null
+	_rmb_down = false
+	_rmb_travel = 0.0
 	_restore_object(obj)
 	_apply_throw(obj)
 	released.emit(obj)
 	return true
 
 
-## Взять/отпустить одной командой (E, ЛКМ или кнопка на Android).
+## Мягко отпустить предмет (ЛКМ / E): без броска.
+## Предмет остаётся там, где его держали, получает нулевую скорость и просто падает вниз
+## под собственным весом. Никакого переноса/полёта к точке прицела нет.
+func release_soft(_place: bool = true) -> bool:
+	if _held == null or _placing:
+		return false
+	_finish_release_soft(_held)
+	return true
+
+
+## Плавно опустить предмет на поверхность: без мгновенного переноса.
+## Возвращает true, если запущена анимация укладки.
+func _start_placing(obj: RigidBody3D) -> bool:
+	var target := _compute_place_target(obj)
+	if target.is_empty():
+		return false
+	var target_pos: Vector3 = target["position"]
+	var target_quat: Quaternion = target["quat"]
+	var cur_quat := obj.global_transform.basis.orthonormalized().get_rotation_quaternion()
+	var dist := obj.global_position.distance_to(target_pos)
+	var ang := cur_quat.angle_to(target_quat)
+	if dist < 0.02 and ang < 0.05:
+		return false
+	_place_from = obj.global_position
+	_place_to = target_pos
+	_place_quat_from = cur_quat
+	_place_quat_to = target_quat
+	_place_elapsed = 0.0
+	_place_duration = clampf(maxf(dist / maxf(soft_place_speed, 0.1), ang / 6.0), soft_place_min_time, soft_place_max_time)
+	_placing = true
+	_rmb_down = false
+	_rmb_travel = 0.0
+	obj.linear_velocity = Vector3.ZERO
+	obj.angular_velocity = Vector3.ZERO
+	obj.sleeping = false
+	return true
+
+
+func _update_placing(delta: float) -> void:
+	if _held == null or not is_instance_valid(_held) or _held.is_queued_for_deletion():
+		_placing = false
+		_held = null
+		return
+	_place_elapsed += delta
+	var t := clampf(_place_elapsed / maxf(_place_duration, 0.001), 0.0, 1.0)
+	var e := t * t * (3.0 - 2.0 * t)
+	var pos := _place_from.lerp(_place_to, e)
+	var q := _place_quat_from.slerp(_place_quat_to, e)
+	var obj := _held
+	obj.global_transform = Transform3D(Basis(q), pos)
+	obj.linear_velocity = Vector3.ZERO
+	obj.angular_velocity = Vector3.ZERO
+	obj.sleeping = false
+	if t >= 1.0:
+		_finish_release_soft(obj)
+
+
+## Завершить отпускание: вернуть физику и освободить руки.
+func _finish_release_soft(obj: RigidBody3D) -> void:
+	_placing = false
+	if _held == obj:
+		_held = null
+	_rmb_down = false
+	_rmb_travel = 0.0
+	if not is_instance_valid(obj):
+		return
+	_restore_object(obj)
+	obj.linear_velocity = Vector3.ZERO
+	obj.angular_velocity = Vector3.ZERO
+	obj.sleeping = false
+	released.emit(obj)
+
+
+## Целевая точка мягкой укладки: сначала поверхность под прицелом (верхняя, в пределах
+## soft_place_max_distance), иначе — поверхность прямо под предметом (в пределах soft_place_max_drop).
+## Возвращает {"position": Vector3, "quat": Quaternion} или {}.
+func _compute_place_target(obj: RigidBody3D) -> Dictionary:
+	if not is_instance_valid(obj) or not obj.is_inside_tree():
+		return {}
+	var target_quat := _held_target_quat.normalized()
+	var bottom := _body_bottom_offset(obj, Basis(target_quat))
+	# 1) Туда, куда смотрит игрок: прицельный луч упирается в верхнюю поверхность.
+	if _camera != null and _camera.is_inside_tree():
+		var from := _camera.global_position
+		var dir := -_camera.global_basis.z.normalized()
+		var hit := _ray_hit(obj, from, from + dir * soft_place_max_distance)
+		if not hit.is_empty():
+			var normal: Vector3 = hit.get("normal", Vector3.UP)
+			if normal.y > 0.5:
+				var hit_pos: Vector3 = hit["position"]
+				return {
+					"position": Vector3(hit_pos.x, hit_pos.y + bottom + soft_place_gap, hit_pos.z),
+					"quat": target_quat,
+				}
+	# 2) Иначе — поверхность под предметом.
+	var min_y := _body_world_min_y(obj)
+	var surface_y := _surface_y_below(obj, min_y)
+	if is_finite(surface_y):
+		var p := obj.global_position
+		return {
+			"position": Vector3(p.x, surface_y + bottom + soft_place_gap, p.z),
+			"quat": target_quat,
+		}
+	return {}
+
+
+func _ray_hit(obj: RigidBody3D, from: Vector3, to: Vector3) -> Dictionary:
+	var world := obj.get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return {}
+	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF)
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var exclude: Array[RID] = [obj.get_rid()]
+	if _player is CollisionObject3D:
+		exclude.append((_player as CollisionObject3D).get_rid())
+	query.exclude = exclude
+	return world.direct_space_state.intersect_ray(query)
+
+
+## Высота поверхности (мировая Y) под предметом; INF, если ничего нет в пределах досягаемости.
+func _surface_y_below(obj: RigidBody3D, min_y: float) -> float:
+	var pos := obj.global_position
+	var hit := _ray_hit(obj, Vector3(pos.x, pos.y, pos.z), Vector3(pos.x, min_y - soft_place_max_drop, pos.z))
+	if hit.is_empty():
+		return INF
+	var hit_pos: Vector3 = hit["position"]
+	return hit_pos.y
+
+
+## На сколько предмет выступает вниз от своего центра при заданной мировой ориентации.
+func _body_bottom_offset(obj: RigidBody3D, basis_world: Basis) -> float:
+	var min_y := INF
+	var inv := obj.global_transform.affine_inverse()
+	for node in obj.find_children("*", "CollisionShape3D", true, false):
+		var cs := node as CollisionShape3D
+		if cs == null or cs.disabled or cs.shape == null or not cs.is_inside_tree():
+			continue
+		var box := _shape_local_aabb(cs.shape)
+		if box.size == Vector3.ZERO:
+			continue
+		var rel: Transform3D = inv * cs.global_transform
+		var xf := Transform3D(basis_world, Vector3.ZERO) * rel
+		for c in _aabb_corners(box):
+			min_y = minf(min_y, (xf * c).y)
+	if is_finite(min_y):
+		return -min_y
+	for node in obj.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.is_inside_tree():
+			continue
+		var mbox: AABB = mi.mesh.get_aabb()
+		var mrel: Transform3D = inv * mi.global_transform
+		var mxf := Transform3D(basis_world, Vector3.ZERO) * mrel
+		for c in _aabb_corners(mbox):
+			min_y = minf(min_y, (mxf * c).y)
+	return -min_y if is_finite(min_y) else 0.0
+
+
+## Самая низкая точка предмета в мировых координатах (по коллайдерам, иначе по мешам).
+func _body_world_min_y(obj: RigidBody3D) -> float:
+	var min_y := INF
+	for node in obj.find_children("*", "CollisionShape3D", true, false):
+		var cs := node as CollisionShape3D
+		if cs == null or cs.disabled or cs.shape == null or not cs.is_inside_tree():
+			continue
+		var box := _shape_local_aabb(cs.shape)
+		if box.size == Vector3.ZERO:
+			continue
+		var xf := cs.global_transform
+		for c in _aabb_corners(box):
+			min_y = minf(min_y, (xf * c).y)
+	if is_finite(min_y):
+		return min_y
+	for node in obj.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.is_inside_tree():
+			continue
+		var mbox: AABB = mi.mesh.get_aabb()
+		var mxf := mi.global_transform
+		for c in _aabb_corners(mbox):
+			min_y = minf(min_y, (mxf * c).y)
+	return min_y
+
+
+func _shape_local_aabb(shape: Shape3D) -> AABB:
+	if shape is BoxShape3D:
+		var s: Vector3 = (shape as BoxShape3D).size
+		return AABB(-s * 0.5, s)
+	if shape is SphereShape3D:
+		var r: float = (shape as SphereShape3D).radius
+		return AABB(Vector3(-r, -r, -r), Vector3(2.0 * r, 2.0 * r, 2.0 * r))
+	if shape is CapsuleShape3D:
+		var cap := shape as CapsuleShape3D
+		return AABB(Vector3(-cap.radius, -cap.height * 0.5, -cap.radius), Vector3(cap.radius * 2.0, cap.height, cap.radius * 2.0))
+	if shape is CylinderShape3D:
+		var cyl := shape as CylinderShape3D
+		return AABB(Vector3(-cyl.radius, -cyl.height * 0.5, -cyl.radius), Vector3(cyl.radius * 2.0, cyl.height, cyl.radius * 2.0))
+	if shape is ConcavePolygonShape3D:
+		var faces: PackedVector3Array = (shape as ConcavePolygonShape3D).get_faces()
+		if faces.size() > 0:
+			var box2 := AABB(faces[0], Vector3.ZERO)
+			for i in range(1, faces.size()):
+				box2 = box2.expand(faces[i])
+			return box2
+	if shape is ConvexPolygonShape3D:
+		var pts: PackedVector3Array = (shape as ConvexPolygonShape3D).points
+		if pts.size() > 0:
+			var box3 := AABB(pts[0], Vector3.ZERO)
+			for i in range(1, pts.size()):
+				box3 = box3.expand(pts[i])
+			return box3
+	return AABB()
+
+
+func _aabb_corners(b: AABB) -> Array[Vector3]:
+	var p := b.position
+	var e := b.end
+	return [
+		Vector3(p.x, p.y, p.z), Vector3(e.x, p.y, p.z),
+		Vector3(p.x, e.y, p.z), Vector3(e.x, e.y, p.z),
+		Vector3(p.x, p.y, e.z), Vector3(e.x, p.y, e.z),
+		Vector3(p.x, e.y, e.z), Vector3(e.x, e.y, e.z),
+	]
+
+
+## Бросить удерживаемый предмет (то же, что release()).
+func throw_held() -> bool:
+	return release()
+
+
+## Взять/отпустить одной командой (E, ЛКМ или кнопка на Android): при отпускании — мягко положить.
 func toggle_grab() -> bool:
+	if _placing:
+		return false
 	if _held != null:
-		release()
+		release_soft()
 		return false
 	return grab()
 
 
 ## Съесть/выпить порцию удерживаемого предмета (клавиша R).
 func consume_held() -> bool:
+	if _placing:
+		return false
 	if _held == null or not is_instance_valid(_held) or _held.is_queued_for_deletion():
 		return false
 	if not _held.has_method("consume_portion") or not _held.has_method("is_configured"):
@@ -295,6 +617,11 @@ func consume_held() -> bool:
 
 func is_holding() -> bool:
 	return _held != null
+
+
+## Идёт ли сейчас плавная укладка предмета (ЛКМ / E).
+func is_placing() -> bool:
+	return _placing
 
 
 func get_held() -> RigidBody3D:
@@ -327,6 +654,9 @@ func _attach(obj: RigidBody3D) -> bool:
 	obj.sleeping = false
 
 	_held = obj
+	_placing = false
+	_rmb_down = false
+	_rmb_travel = 0.0
 	obj.set_meta("held_by_grab", true)
 	_grab_origin_y = obj.global_position.y
 	if _camera != null:
@@ -367,22 +697,29 @@ func _remove_player_exception(obj: RigidBody3D) -> void:
 # ---------------- Вес предмета ----------------
 
 ## Множитель отзывчивости слежения в руках: 1 у лёгких, меньше у тяжёлых.
+## Сила/усталость меняют грузоподъёмность, поэтому один и тот же предмет
+## с дебафом ощущается тяжелее: медленнее следит и труднее поднимается.
 func _carry_factor(mass: float) -> float:
-	return 1.0 / (1.0 + maxf(mass, 0.0) / maxf(carry_inertia_kg, 0.001))
+	var inertia := maxf(mass, 0.0) / maxf(carry_inertia_kg, 0.001)
+	var load := _lift_load(mass)
+	var overload := maxf(load - 0.6, 0.0)
+	return clampf(1.0 / (1.0 + inertia + overload * 2.4), 0.06, 1.0)
+
+
+## Текущая грузоподъёмность с учётом дебафа/бонуса и забитости мышц из GameState.
+func get_effective_lift_capacity() -> float:
+	return maxf(lift_capacity_kg * GameState.get_total_lift_multiplier(), 0.001)
 
 
 ## Перегрузка по массе: 1.0 — на пределе удобного подъёма, больше — тяжелее.
 func _lift_load(mass: float) -> float:
-	return maxf(mass, 0.0) / maxf(lift_capacity_kg, 0.001)
+	return maxf(mass, 0.0) / get_effective_lift_capacity()
 
 
-## На сколько метров можно приподнять предмет над местом захвата при данной массе.
-## Для лёгких (в пределах lift_capacity_kg) ограничения нет (INF).
-func _allowed_lift_rise(mass: float) -> float:
-	var load := _lift_load(mass)
-	if load <= 1.0:
-		return INF
-	return lift_max_rise_m / (load * load)
+## Жёсткого потолка высоты больше нет: поднять предмет можно любой силы,
+## разница только в скорости, усилии и раскачке. Оставлено для совместимости.
+func _allowed_lift_rise(_mass: float) -> float:
+	return INF
 
 
 ## Множитель скорости вращения в руках: тяжёлые предметы поворачиваются медленнее.
@@ -464,14 +801,20 @@ func _drive_held(delta: float) -> void:
 	var carry := _carry_factor(mass)
 	var smoothing := follow_smoothing * carry
 	var load := _lift_load(mass)
+	_carry_time += delta
 	var cam_basis := _camera.global_basis.orthonormalized()
 	# Тяжёлый предмет провисает ниже точки удержания — вес чувствуется в руках.
 	var target_pos := _camera.global_position - cam_basis.z * _hold_dist - Vector3.UP * _sag_for(mass)
-	# Перегруженный предмет высоко не поднять: чем больше перегруз, тем меньше подъём.
-	if load > 1.0:
-		target_pos.y = minf(target_pos.y, _grab_origin_y + _allowed_lift_rise(mass))
+	# Перегруженный предмет можно поднять куда угодно, но он дрожит и идёт медленно:
+	# чем меньше сила (дебаф/усталость) и больше перегруз, тем заметнее раскачка.
+	var overload := maxf(load - 0.8, 0.0)
+	if overload > 0.0:
+		var effort := clampf(overload, 0.0, 3.0)
+		var sway_x := sin(_carry_time * 9.0) * 0.022 * effort
+		var sway_y := cos(_carry_time * 11.0) * 0.016 * effort
+		target_pos += cam_basis.x * sway_x + Vector3.UP * sway_y
 	var desired_vel := (target_pos - obj.global_position) * smoothing
-	# Вверх перегруженный предмет идёт медленно.
+	# Вверх перегруженный предмет идёт медленно, но без жёсткого ограничения высоты.
 	if load > 1.0:
 		desired_vel.y = minf(desired_vel.y, max_lift_up_speed / load)
 	var speed := desired_vel.length()

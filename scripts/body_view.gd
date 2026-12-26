@@ -59,6 +59,12 @@ func play_walk(speed_scale: float) -> void:
 	_play(WALK, speed_scale)
 
 
+## Подтягивание на турнике: ноги слегка поджимаются вместе с корпусом.
+func set_pullup(amount: float) -> void:
+	if _pose != null:
+		_pose.pullup_amount = clampf(amount, 0.0, 1.0)
+
+
 ## Состояние в воздухе: в прыжке ноги поджимаются, при падении — чуть согнуты.
 func set_air_state(on_floor: bool, vertical_speed: float) -> void:
 	_air_target = 0.0 if on_floor else 1.0
@@ -78,15 +84,16 @@ func _play(animation_name: StringName, speed_scale: float) -> void:
 class BodyPose extends SkeletonModifier3D:
 	var air_weight := 0.0
 	var tuck := 0.0
+	var pullup_amount := 0.0
 
 	func _process_modification_with_delta(_delta: float) -> void:
-		if air_weight <= 0.001:
+		if air_weight <= 0.001 and pullup_amount <= 0.001:
 			return
 		var skeleton := get_skeleton()
 		if skeleton == null:
 			return
-		var thigh_forward_deg := lerpf(14.0, 38.0, tuck) * air_weight
-		var shin_bend_deg := lerpf(24.0, 62.0, tuck) * air_weight
+		var thigh_forward_deg := lerpf(14.0, 38.0, tuck) * air_weight + pullup_amount * 32.0
+		var shin_bend_deg := lerpf(24.0, 62.0, tuck) * air_weight + pullup_amount * 48.0
 		for side in ["L", "R"]:
 			var thigh := skeleton.find_bone("thigh." + side)
 			var shin := skeleton.find_bone("shin." + side)

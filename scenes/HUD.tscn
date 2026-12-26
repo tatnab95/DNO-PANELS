@@ -1,99 +1,10 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/hud.gd" id="1_nysna"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/food.svg" id="2_f6qnu"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/Play-Bold.ttf" id="3_k4w17"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/water.svg" id="4_twldb"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/stamina.svg" id="5_8cuoo"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cf6ij"]
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-bg_color = Color(0.047, 0.063, 0.086, 0.82)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 0.07)
-corner_radius_top_left = 13
-corner_radius_top_right = 13
-corner_radius_bottom_right = 13
-corner_radius_bottom_left = 13
-shadow_color = Color(0, 0, 0, 0.3)
-shadow_size = 10
-shadow_offset = Vector2(0, 5)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_meimr"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(1, 1, 1, 0.1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rve7n"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(0.91, 0.64, 0.31, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ljw04"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(1, 1, 1, 0.1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_467v5"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(0.4, 0.68, 0.9, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_natmc"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(1, 1, 1, 0.1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_p625d"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(0.5, 0.81, 0.56, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 
 [node name="HUD" type="CanvasLayer" unique_id=1382228826]
 layer = 2
-script = ExtResource("1_nysna")
+script = ExtResource("1_hud")
 
 [node name="Root" type="Control" parent="." unique_id=79390071]
 layout_mode = 3
@@ -104,141 +15,43 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="StatsPanel" type="PanelContainer" parent="Root" unique_id=1086081729]
+[node name="Legacy" type="Control" parent="Root" unique_id=1918273700]
+visible = false
 layout_mode = 0
-offset_left = 16.0
-offset_top = 14.0
-offset_right = 528.0
-offset_bottom = 52.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_cf6ij")
 
-[node name="Row" type="HBoxContainer" parent="Root/StatsPanel" unique_id=960859176]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 13
-
-[node name="FoodStat" type="HBoxContainer" parent="Root/StatsPanel/Row" unique_id=1945603973]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="FoodIcon" type="TextureRect" parent="Root/StatsPanel/Row/FoodStat" unique_id=914117012]
-modulate = Color(0.91, 0.64, 0.31, 1)
-custom_minimum_size = Vector2(18, 18)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("2_f6qnu")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="FoodBar" type="ProgressBar" parent="Root/StatsPanel/Row/FoodStat" unique_id=1351257361]
+[node name="FoodBar" type="ProgressBar" parent="Root/Legacy" unique_id=1918273701]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 6)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_meimr")
-theme_override_styles/fill = SubResource("StyleBoxFlat_rve7n")
 max_value = 1.0
 value = 1.0
-show_percentage = false
 
-[node name="FoodValue" type="Label" parent="Root/StatsPanel/Row/FoodStat" unique_id=1965825171]
+[node name="FoodValue" type="Label" parent="Root/Legacy" unique_id=1918273702]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 0)
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_k4w17")
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.92, 0.9, 0.86, 1)
 text = "100%"
-horizontal_alignment = 2
 
-[node name="SepA" type="ColorRect" parent="Root/StatsPanel/Row" unique_id=1847792884]
-custom_minimum_size = Vector2(1, 18)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-color = Color(1, 1, 1, 0.08)
-
-[node name="WaterStat" type="HBoxContainer" parent="Root/StatsPanel/Row" unique_id=754599204]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="WaterIcon" type="TextureRect" parent="Root/StatsPanel/Row/WaterStat" unique_id=1529251394]
-modulate = Color(0.4, 0.68, 0.9, 1)
-custom_minimum_size = Vector2(18, 18)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("4_twldb")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="WaterBar" type="ProgressBar" parent="Root/StatsPanel/Row/WaterStat" unique_id=1583655042]
+[node name="WaterBar" type="ProgressBar" parent="Root/Legacy" unique_id=1918273703]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 6)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_ljw04")
-theme_override_styles/fill = SubResource("StyleBoxFlat_467v5")
 max_value = 1.0
 value = 1.0
-show_percentage = false
 
-[node name="WaterValue" type="Label" parent="Root/StatsPanel/Row/WaterStat" unique_id=105967836]
+[node name="WaterValue" type="Label" parent="Root/Legacy" unique_id=1918273704]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 0)
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_k4w17")
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.92, 0.9, 0.86, 1)
 text = "100%"
-horizontal_alignment = 2
 
-[node name="SepB" type="ColorRect" parent="Root/StatsPanel/Row" unique_id=112743104]
-custom_minimum_size = Vector2(1, 18)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-color = Color(1, 1, 1, 0.08)
-
-[node name="StaminaStat" type="HBoxContainer" parent="Root/StatsPanel/Row" unique_id=2002459442]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="StaminaIcon" type="TextureRect" parent="Root/StatsPanel/Row/StaminaStat" unique_id=1238336802]
-modulate = Color(0.5, 0.81, 0.56, 1)
-custom_minimum_size = Vector2(18, 18)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("5_8cuoo")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="StaminaBar" type="ProgressBar" parent="Root/StatsPanel/Row/StaminaStat" unique_id=803412874]
+[node name="StaminaBar" type="ProgressBar" parent="Root/Legacy" unique_id=1918273705]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 6)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_natmc")
-theme_override_styles/fill = SubResource("StyleBoxFlat_p625d")
 max_value = 1.0
 value = 1.0
-show_percentage = false
 
-[node name="StaminaValue" type="Label" parent="Root/StatsPanel/Row/StaminaStat" unique_id=1669793931]
+[node name="StaminaValue" type="Label" parent="Root/Legacy" unique_id=1918273706]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 0)
-layout_mode = 2
-theme_override_fonts/font = ExtResource("3_k4w17")
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.92, 0.9, 0.86, 1)
 text = "100%"
-horizontal_alignment = 2
+
+[node name="SleepBar" type="ProgressBar" parent="Root/Legacy" unique_id=1918273707]
+unique_name_in_owner = true
+max_value = 1.0
+value = 1.0
+
+[node name="SleepValue" type="Label" parent="Root/Legacy" unique_id=1918273708]
+unique_name_in_owner = true
+text = "100%"

@@ -89,12 +89,37 @@ var _exhausted := false
 var _stamina_regen_timer := 0.0
 var _was_running := false
 var _max_stamina := 1.0
+var _squat_armed := false
+var _squat_streak := 0
+var _squat_idle_timer := 0.0
+var _pullup_pose_target := 0.0
+var _pullup_pose_weight := 0.0
+var _pullup_pulse := 0.0
+var _pullup_bend := 0.0
+var _pullup_anim_active := false
+var _pullup_anim_time := 0.0
+var _pullup_anim_duration := 1.0
+var _stretch_time_left := 0.0
+var _stretch_duration := 1.6
+var _stretch_amount := 0.0
+var _workout_active := false
+var _workout_look_target := 0.0
+var _workout_look_weight := 0.0
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not GameState.session_active:
+		GameState.begin_continue()
+	GameState.apply_to_player(self)
 	_update_arms_pose()
 	stats_changed.emit(food, water, stamina)
+
+
+func _exit_tree() -> void:
+	if GameState.session_active:
+		GameState.sync_player(food, water, stamina)
+		GameState.save_game()
 
 
 
@@ -133,12 +158,25 @@ func _physics_process(delta: float) -> void:
 	if was_on_floor and is_on_wall() and velocity.y <= 0.0 and not _is_crouching:
 		_try_step_up(wish_velocity * delta)
 
+	if _squat_idle_timer > 0.0:
+		_squat_idle_timer = maxf(_squat_idle_timer - delta, 0.0)
+		if _squat_idle_timer <= 0.0:
+			_squat_streak = 0
+
 	_update_stats(delta)
 	_update_view_animation()
 	_body.set_air_state(is_on_floor(), velocity.y)
 
+	if _was_running:
+		var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+		if horizontal_speed > MOVE_EPSILON:
+			GameState.add_running(delta, horizontal_speed * delta)
+	GameState.tick(delta)
+	GameState.sync_player(food, water, stamina)
+
 
 func _process(delta: float) -> void:
+	_update_pose_animation(delta)
 	_update_head_bob(delta)
 	_viewmodel_camera.global_transform = _camera.global_transform
 
@@ -156,7 +194,8 @@ func _get_wish_velocity(input: Vector2, grounded: bool) -> Vector3:
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
 	var speed := _get_current_speed()
-	_was_running = grounded and _is_running() and speed >= run_speed and direction.length_squared() > 0.01
+	_was_running = grounded and _is_running() and _can_run() and not _is_crouching \
+		and speed > walk_speed + 0.01 and direction.length_squared() > 0.01
 	return direction * speed
 
 
@@ -164,7 +203,7 @@ func _get_current_speed() -> float:
 	if _is_crouching:
 		return crouch_speed
 	if _is_running() and _can_run():
-		return run_speed
+		return run_speed * GameState.get_run_speed_multiplier()
 	return walk_speed
 
 
@@ -186,8 +225,12 @@ func _update_crouch(delta: float) -> void:
 	var wants_crouch := _is_crouch_held() and _input_enabled
 	if wants_crouch and not _is_crouching:
 		_is_crouching = true
+		_squat_armed = true
 	elif not wants_crouch and _is_crouching and _can_stand_up():
 		_is_crouching = false
+		if _squat_armed:
+			_squat_armed = false
+			_register_squat()
 
 	var target := 1.0 if _is_crouching else 0.0
 	if not is_equal_approx(_crouch_blend, target):
@@ -231,7 +274,8 @@ func _update_stats(delta: float) -> void:
 	stamina = minf(stamina, _max_stamina)
 
 	if _was_running:
-		stamina = clampf(stamina - stamina_use_per_second * delta, 0.0, _max_stamina)
+		var drain := stamina_use_per_second * GameState.get_stamina_drain_multiplier()
+		stamina = clampf(stamina - drain * delta, 0.0, _max_stamina)
 		_stamina_regen_timer = stamina_regen_delay
 		if stamina <= 0.0 and not _exhausted:
 			_exhausted = true
@@ -239,7 +283,8 @@ func _update_stats(delta: float) -> void:
 	elif _stamina_regen_timer > 0.0:
 		_stamina_regen_timer = maxf(_stamina_regen_timer - delta, 0.0)
 	else:
-		stamina = clampf(stamina + stamina_regen_per_second * delta, 0.0, _max_stamina)
+		var regen := stamina_regen_per_second * GameState.get_stamina_regen_multiplier()
+		stamina = clampf(stamina + regen * delta, 0.0, _max_stamina)
 
 	if _exhausted and stamina >= maxf(stamina_min_to_run, 0.15):
 		_exhausted = false
@@ -249,9 +294,8 @@ func _update_stats(delta: float) -> void:
 
 
 func _get_max_stamina() -> float:
-	if food < weak_threshold or water < weak_threshold:
-		return 0.5
-	return 1.0
+	var base := 0.5 if (food < weak_threshold or water < weak_threshold) else 1.0
+	return base * GameState.get_fatigue_max_stamina_multiplier()
 
 
 func _try_step_up(motion: Vector3) -> void:
@@ -308,9 +352,41 @@ func _update_head_bob(delta: float) -> void:
 	var amplitude := head_bob_amplitude * speed_ratio * _bob_weight
 	_camera.position = Vector3(
 		sin(_bob_phase) * amplitude * HEAD_BOB_SIDE_RATIO,
-		sin(_bob_phase * 2.0) * amplitude,
+		sin(_bob_phase * 2.0) * amplitude + _pullup_bend * 0.22 + _stretch_amount * 0.025,
 		0.0
 	)
+	_camera.rotation.x = -deg_to_rad(12.0) * _workout_look_weight - deg_to_rad(6.0) * _pullup_bend - deg_to_rad(8.0) * _stretch_amount
+
+
+func _update_pose_animation(delta: float) -> void:
+	_pullup_pose_weight = move_toward(_pullup_pose_weight, _pullup_pose_target, delta * 8.0)
+	_workout_look_weight = move_toward(_workout_look_weight, _workout_look_target, delta * 6.0)
+	if _pullup_pulse > 0.0:
+		_pullup_pulse = move_toward(_pullup_pulse, 0.0, delta * 1.2)
+	if _pullup_anim_active:
+		_pullup_anim_time += delta
+		var u := clampf(_pullup_anim_time / maxf(_pullup_anim_duration, 0.1), 0.0, 1.0)
+		if u < 0.45:
+			_pullup_bend = smoothstep(0.0, 1.0, u / 0.45)
+		elif u < 0.55:
+			_pullup_bend = 1.0
+		else:
+			_pullup_bend = 1.0 - smoothstep(0.0, 1.0, (u - 0.55) / 0.45)
+		if u >= 1.0:
+			_pullup_anim_active = false
+			_pullup_bend = 0.0
+	else:
+		_pullup_bend = move_toward(_pullup_bend, 0.0, delta * 5.0)
+	if _stretch_time_left > 0.0:
+		_stretch_time_left = maxf(_stretch_time_left - delta, 0.0)
+		var t := 1.0 - _stretch_time_left / maxf(_stretch_duration, 0.01)
+		_stretch_amount = sin(clampf(t, 0.0, 1.0) * PI)
+	else:
+		_stretch_amount = move_toward(_stretch_amount, 0.0, delta * 6.0)
+	if _arms != null:
+		_arms.set_pullup(_pullup_pose_weight, _pullup_bend, _stretch_amount)
+	if _body != null:
+		_body.set_pullup(_pullup_bend * _pullup_pose_weight)
 
 
 # --- Руки перед камерой ---
@@ -384,3 +460,75 @@ func add_resources(food_delta: float = 0.0, water_delta: float = 0.0, stamina_de
 	water = clampf(water + water_delta, 0.0, 1.0)
 	stamina = clampf(stamina + stamina_delta, 0.0, _get_max_stamina())
 	stats_changed.emit(food, water, stamina)
+
+
+## Полностью задать ресурсы из сохранения/состояния партии.
+func apply_state_resources(new_food: float, new_water: float, new_stamina: float) -> void:
+	food = clampf(new_food, 0.0, 1.0)
+	water = clampf(new_water, 0.0, 1.0)
+	_max_stamina = _get_max_stamina()
+	stamina = clampf(new_stamina, 0.0, _max_stamina)
+	if stamina > 0.0:
+		_exhausted = false
+	_stamina_regen_timer = 0.0
+	stats_changed.emit(food, water, stamina)
+
+
+func apply_sleep_resources(new_food: float, new_water: float, new_stamina: float) -> void:
+	apply_state_resources(new_food, new_water, new_stamina)
+
+
+## Потратить стамину (приседания, подтягивания). Возвращает реально потраченное.
+func consume_stamina(amount: float) -> float:
+	var before := stamina
+	stamina = clampf(stamina - maxf(amount, 0.0), 0.0, _get_max_stamina())
+	_stamina_regen_timer = maxf(_stamina_regen_timer, stamina_regen_delay)
+	if stamina <= 0.0 and not _exhausted:
+		_exhausted = true
+		_stamina_regen_timer = stamina_recover_delay
+	var spent := before - stamina
+	if spent > 0.0:
+		stats_changed.emit(food, water, stamina)
+	return spent
+
+
+func _register_squat() -> void:
+	if _squat_idle_timer <= 0.0:
+		_squat_streak = 0
+	_squat_streak += 1
+	var n := float(_squat_streak)
+	var cost := clampf(0.010 + 0.0006 * pow(n, 2.3), 0.005, 0.15)
+	cost *= GameState.get_stamina_drain_multiplier()
+	_squat_idle_timer = 3.0
+	consume_stamina(cost)
+	GameState.register_squat()
+
+
+## Визуальная поза на турнике: руки вверх, корпус подтягивается.
+func set_workout_active(active: bool) -> void:
+	_workout_active = active
+	_pullup_pose_target = 1.0 if active else 0.0
+	_workout_look_target = 1.0 if active else 0.0
+	if active:
+		_arms_in_pockets = false
+		_update_arms_pose()
+	else:
+		_pullup_pulse = 0.0
+		_pullup_anim_active = false
+		_pullup_bend = 0.0
+
+
+func is_workout_active() -> bool:
+	return _workout_active
+
+
+func trigger_pullup_animation() -> void:
+	_pullup_pulse = 1.0
+	_pullup_anim_time = 0.0
+	_pullup_anim_active = true
+
+
+## Потягивание после сна (руки вверх, плавный наклон головы назад).
+func play_stretch_animation(duration: float = 2.0) -> void:
+	_stretch_duration = maxf(duration, 0.2)
+	_stretch_time_left = _stretch_duration

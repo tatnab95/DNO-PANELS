@@ -758,7 +758,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("5_abn1t")
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
-text = "Взять / бросить"
+text = "Взять / мягко положить"
 vertical_alignment = 1
 
 [node name="Key_ПКМ + мышь" type="Label" parent="Root/Margin/Layout/Main/SidePanel/SideBox/ControlsGrid" unique_id=1732693730]
@@ -775,7 +775,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("5_abn1t")
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
-text = "Вращать предмет"
+text = "Вращать предмет; клик — бросить"
 vertical_alignment = 1
 
 [node name="Key_R" type="Label" parent="Root/Margin/Layout/Main/SidePanel/SideBox/ControlsGrid" unique_id=173738668]

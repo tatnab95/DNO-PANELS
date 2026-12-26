@@ -1,10 +1,12 @@
 extends Control
 ## Главное меню игры: рисованный вечерний двор с панельками, крупный заголовок,
-## кнопки «Играть», «Управление» (оверлей с клавишами) и «Выход».
+## кнопки «Играть» (продолжить сохранение), «Новая игра» (сброс прогресса),
+## «Управление» (оверлей с клавишами) и «Выход».
 
 @export_file("*.tscn") var game_scene: String = "res://scenes/TestYard.tscn"
 
 @onready var _play_button: Button = %PlayButton
+@onready var _new_game_button: Button = %NewGameButton
 @onready var _controls_button: Button = %ControlsButton
 @onready var _quit_button: Button = %QuitButton
 @onready var _controls_overlay: Control = %ControlsOverlay
@@ -19,6 +21,7 @@ func _ready() -> void:
 	_controls_overlay.visible = false
 	_controls_overlay.modulate.a = 0.0
 	_play_button.pressed.connect(_on_play_pressed)
+	_new_game_button.pressed.connect(_on_new_game_pressed)
 	_controls_button.pressed.connect(_open_controls)
 	_quit_button.pressed.connect(_on_quit_pressed)
 	_back_button.pressed.connect(_close_controls)
@@ -58,6 +61,12 @@ func _close_controls() -> void:
 
 
 func _on_play_pressed() -> void:
+	GameState.begin_continue()
+	get_tree().change_scene_to_file(game_scene)
+
+
+func _on_new_game_pressed() -> void:
+	GameState.begin_new_game()
 	get_tree().change_scene_to_file(game_scene)
 
 

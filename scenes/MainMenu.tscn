@@ -594,6 +594,25 @@ theme_override_font_sizes/font_size = 22
 text = "ИГРАТЬ"
 alignment = 0
 
+[node name="NewGameButton" type="Button" parent="Margin/Layout/ButtonsRow/Buttons" unique_id=1512736626]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_v41fp")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_7shrw")
+theme_override_styles/hover = SubResource("StyleBoxFlat_viowm")
+theme_override_styles/focus = SubResource("StyleBoxFlat_1n6yq")
+theme_override_colors/font_color = Color(0.93, 0.91, 0.87, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.64, 0.7, 0.77, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3_ucygd")
+theme_override_font_sizes/font_size = 17
+text = "НОВАЯ ИГРА"
+alignment = 0
+
 [node name="ControlsButton" type="Button" parent="Margin/Layout/ButtonsRow/Buttons" unique_id=1512736625]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
@@ -813,7 +832,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("5_8a8k8")
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
-text = "Взять предмет в руки или бросить его"
+text = "Взять предмет; ещё раз — мягко положить"
 vertical_alignment = 1
 
 [node name="Key_ПКМ + мышь" type="Label" parent="ControlsOverlay/Center/Panel/Box/ControlsGrid" unique_id=1678252033]
@@ -830,7 +849,7 @@ layout_mode = 2
 theme_override_fonts/font = ExtResource("5_8a8k8")
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.82, 0.86, 0.9, 1)
-text = "Вращать предмет в руках"
+text = "Вращать предмет; короткий клик — бросить"
 vertical_alignment = 1
 
 [node name="Key_Колесо · стрелки · Z _ C" type="Label" parent="ControlsOverlay/Center/Panel/Box/ControlsGrid" unique_id=365361615]
